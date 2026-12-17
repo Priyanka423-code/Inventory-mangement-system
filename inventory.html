@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inventory Management</title>
+  <style>
+    :root {
+      font-family: Arial, sans-serif;
+      color: #1f2937;
+      background: #f3f6fa;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 32px 16px;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: auto;
+    }
+
+    h1 { margin: 0 0 8px; }
+    .subtitle { color: #64748b; margin: 0 0 24px; }
+
+    .panel {
+      background: white;
+      padding: 22px;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px #0f172a0d;
+      margin-bottom: 20px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 14px;
+      align-items: end;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    input, select, button {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      background: #2563eb;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #64748b; }
+    button.danger { background: #dc2626; }
+    button.small { width: auto; padding: 6px 9px; margin: 2px; }
+
+    .toolbar {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .toolbar input { flex: 1; min-width: 220px; }
+    .toolbar select { width: auto; min-width: 160px; }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: white;
+      padding: 18px;
+      border-radius: 10px;
+      box-shadow: 0 4px 16px #0f172a0d;
+    }
+
+    .card span { display: block; color: #64748b; font-size: 13px; }
+    .card strong { display: block; font-size: 24px; margin-top: 8px; }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 750px;
+    }
+
+    th, td {
+      padding: 12px;
+      text-align: left;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    th { color: #475569; font-size: 13px; }
+    .status { font-weight: 700; }
+    .in-stock { color: #15803d; }
+    .low-stock { color: #d97706; }
+    .out-stock { color: #dc2626; }
+    .empty { text-align: center; color: #64748b; padding: 28px; }
+
+    @media (max-width: 600px) {
+      body { padding: 20px 10px; }
+      .panel { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>Inventory Management</h1>
+    <p class="subtitle">Track products, quantities, and stock value.</p>
+
+    <section class="summary">
+      <div class="card">
+        <span>Products</span>
+        <strong id="productCount">0</strong>
+      </div>
+      <div class="card">
+        <span>Total Units</span>
+        <strong id="totalUnits">0</strong>
+      </div>
+      <div class="card">
+        <span>Inventory Value</span>
+        <strong id="totalValue">$0.00</strong>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 id="formTitle">Add Product</h2>
+      <form id="productForm">
+        <input type="hidden" id="editId">
+        <div class="form-grid">
+          <div>
+            <label for="name">Product name</label>
+            <input id="name" required maxlength="80" placeholder="e.g. Desk lamp">
+          </div>
+          <div>
+            <label for="sku">SKU</label>
+            <input id="sku" required maxlength="30" placeholder="e.g. LMP-001">
+          </div>
+          <div>
+            <label for="category">Category</label>
+            <input id="category" maxlength="50" placeholder="e.g. Lighting">
+          </div>
+          <div>
+            <label for="quantity">Quantity</label>
+            <input id="quantity" type="number" min="0" step="1" required>
+          </div>
+          <div>
+            <label for="price">Unit price</label>
+            <input id="price" type="number" min="0" step="0.01" required>
+          </div>
+          <div>
+            <label for="threshold">Low-stock level</label>
+            <input id="threshold" type="number" min="0" step="1" value="5" required>
+          </div>
+          <div>
+            <button type="submit" id="submitButton">Add Product</button>
+          </div>
+          <div>
+            <button type="button" class="secondary" id="cancelEdit" hidden>Cancel Edit</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Search by name, SKU, or category">
+        <select id="filter">
+          <option value="all">All stock levels</option>
+          <option value="low">Low stock</option>
+          <option value="out">Out of stock</option>
+          <option value="available">In stock</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>SKU</th>
+              <th>Category</th>
+              <th>Quantity</th>
+              <th>Unit Price</th>
+              <th>Stock Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "inventory-management-products-v1";
+    let products = loadProducts();
+
+    const form = document.getElementById("productForm");
+    const body = document.getElementById("inventoryBody");
+
+    function loadProducts() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveProducts() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;",
+        '"': "&quot;", "'": "&#39;"
+      }[char]));
+    }
+
+    function statusFor(product) {
+      if (product.quantity === 0) return ["Out of stock", "out-stock"];
+      if (product.quantity <= product.threshold) return ["Low stock", "low-stock"];
+      return ["In stock", "in-stock"];
+    }
+
+    function render() {
+      const query = document.getElementById("search").value.trim().toLowerCase();
+      const filter = document.getElementById("filter").value;
+
+      const visibleProducts = products.filter(product => {
+        const matchesSearch = [product.name, product.sku, product.category]
+          .some(value => String(value).toLowerCase().includes(query));
+
+        const [status] = statusFor(product);
+        const matchesFilter =
+          filter === "all" ||
+          (filter === "low" && status === "Low stock") ||
+          (filter === "out" && status === "Out of stock") ||
+          (filter === "available" && status === "In stock");
+
+        return matchesSearch && matchesFilter;
+      });
+
+      document.getElementById("productCount").textContent = products.length;
+      document.getElementById("totalUnits").textContent =
+        products.reduce((sum, product) => sum + product.quantity, 0);
+      document.getElementById("totalValue").textContent =
+        "$" + products.reduce((sum, product) =>
+          sum + product.quantity * product.price, 0
+        ).toFixed(2);
+
+      if (visibleProducts.length === 0) {
+        body.innerHTML = '<tr><td class="empty" colspan="7">No products found.</td></tr>';
+        return;
+      }
+
+      body.innerHTML = visibleProducts.map(product => {
+        const [status, statusClass] = statusFor(product);
+        return `
+          <tr>
+            <td>${escapeHtml(product.name)}</td>
+            <td>${escapeHtml(product.sku)}</td>
+            <td>${escapeHtml(product.category || "—")}</td>
+            <td>${product.quantity}</td>
+            <td>$${product.price.toFixed(2)}</td>
+            <td class="status ${statusClass}">${status}</td>
+            <td>
+              <button class="small" onclick="editProduct('${product.id}')">Edit</button>
+              <button class="small danger" onclick="deleteProduct('${product.id}')">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+
+      const editId = document.getElementById("editId").value;
+      const sku = document.getElementById("sku").value.trim();
+
+      if (products.some(product =>
+        product.sku.toLowerCase() === sku.toLowerCase() &&
+        product.id !== editId
+      )) {
+        alert("That SKU is already in use.");
+        return;
+      }
+
+      const product = {
+        id: editId || crypto.randomUUID(),
+        name: document.getElementById("name").value.trim(),
+        sku,
+        category: document.getElementById("category").value.trim(),
+        quantity: Number(document.getElementById("quantity").value),
+        price: Number(document.getElementById("price").value),
+        threshold: Number(document.getElementById("threshold").value)
+      };
+
+      if (editId) {
+        products = products.map(item => item.id === editId ? product : item);
+      } else {
+        products.push(product);
+      }
+
+      saveProducts();
+      resetForm();
+      render();
+    });
+
+    window.editProduct = id => {
+      const product = products.find(item => item.id === id);
+      if (!product) return;
+
+      document.getElementById("editId").value = product.id;
+      document.getElementById("name").value = product.name;
+      document.getElementById("sku").value = product.sku;
+      document.getElementById("category").value = product.category;
+      document.getElementById("quantity").value = product.quantity;
+      document.getElementById("price").value = product.price;
+      document.getElementById("threshold").value = product.threshold;
+      document.getElementById("formTitle").textContent = "Edit Product";
+      document.getElementById("submitButton").textContent = "Save Changes";
+      document.getElementById("cancelEdit").hidden = false;
+      document.getElementById("name").focus();
+    };
+
+    window.deleteProduct = id => {
+      const product = products.find(item => item.id === id);
+      if (!product || !confirm(`Delete "${product.name}"?`)) return;
+
+      products = products.filter(item => item.id !== id);
+      saveProducts();
+      render();
+    };
+
+    function resetForm() {
+      form.reset();
+      document.getElementById("editId").value = "";
+      document.getElementById("threshold").value = 5;
+      document.getElementById("formTitle").textContent = "Add Product";
+      document.getElementById("submitButton").textContent = "Add Product";
+      document.getElementById("cancelEdit").hidden = true;
+    }
+
+    document.getElementById("cancelEdit").addEventListener("click", resetForm);
+    document.getElementById("search").addEventListener("input", render);
+    document.getElementById("filter").addEventListener("change", render);
+
+    render();
+  </script>
+</body>
+</html>
